@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventOS — Registration System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root {
+  --bg: #05050a;
+  --surface: #0d0d16;
+  --surface2: #131320;
+  --border: #1c1c2e;
+  --border2: #252538;
+  --accent: #7c6af7;
+  --accent2: #a78bfa;
+  --accent3: #f472b6;
+  --success: #34d399;
+  --error: #f87171;
+  --warn: #fbbf24;
+  --text: #f1f0fa;
+  --muted: #5a5a78;
+  --muted2: #8080a0;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Instrument Sans', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── NOISE TEXTURE ─── */
+body::before {
+  content:'';position:fixed;inset:0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:0;opacity:.6;
+}
+
+/* ─── NAV ─── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1rem 2rem;
+  background: rgba(5,5,10,0.8);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800; font-size: 1.2rem;
+  background: linear-gradient(135deg, var(--accent2), var(--accent3));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: -0.02em;
+}
+
+.nav-tabs { display: flex; gap: 4px; }
+
+.nav-tab {
+  padding: 7px 16px; border-radius: 8px;
+  background: none; border: none; color: var(--muted2);
+  font-family: 'Instrument Sans', sans-serif; font-size: 0.85rem; font-weight: 500;
+  cursor: pointer; transition: all 0.2s;
+}
+.nav-tab:hover { color: var(--text); background: var(--surface2); }
+.nav-tab.active { color: var(--text); background: var(--surface2); border: 1px solid var(--border2); }
+
+/* ─── VIEWS ─── */
+.view { display: none; min-height: 100vh; padding-top: 80px; }
+.view.active { display: block; }
+
+/* ═══════════════════════════════════
+   REGISTRATION VIEW
+═══════════════════════════════════ */
+.reg-wrap {
+  display: flex; align-items: center; justify-content: center;
+  min-height: calc(100vh - 80px);
+  padding: 2rem;
+  position: relative;
+}
+
+/* Orbs */
+.orb {
+  position: fixed; border-radius: 50%; pointer-events: none; filter: blur(80px); z-index: 0;
+}
+.orb1 { width: 400px; height: 400px; background: rgba(124,106,247,0.12); top: -100px; right: -100px; }
+.orb2 { width: 300px; height: 300px; background: rgba(244,114,182,0.08); bottom: 50px; left: -50px; }
+
+.reg-container {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 520px;
+}
+
+/* Steps header */
+.steps-header {
+  display: flex; align-items: center; gap: 0;
+  margin-bottom: 2.5rem;
+  opacity: 0; animation: fadeUp 0.6s ease 0.1s forwards;
+}
+
+.step-item {
+  display: flex; align-items: center; flex: 1;
+}
+
+.step-circle {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; font-family: 'Syne', sans-serif;
+  border: 2px solid var(--border2); color: var(--muted);
+  transition: all 0.4s ease; flex-shrink: 0;
+  background: var(--surface);
+}
+.step-item.active .step-circle {
+  border-color: var(--accent); color: white;
+  background: var(--accent); box-shadow: 0 0 20px rgba(124,106,247,0.4);
+}
+.step-item.done .step-circle {
+  border-color: var(--success); color: var(--success);
+  background: rgba(52,211,153,0.1);
+}
+
+.step-line {
+  flex: 1; height: 2px; background: var(--border2);
+  margin: 0 8px; border-radius: 2px; transition: background 0.4s;
+}
+.step-item.done + .step-item .step-line,
+.step-item.done ~ * .step-line { background: rgba(52,211,153,0.3); }
+
+.step-label {
+  position: absolute; top: 40px; left: 50%; transform: translateX(-50%);
+  font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted); white-space: nowrap;
+}
+
+.step-item { position: relative; }
+
+/* Card */
+.form-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  overflow: hidden;
+  position: relative;
+  opacity: 0; animation: fadeUp 0.6s ease 0.2s forwards;
+}
+
+.card-shine {
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(124,106,247,0.6), rgba(244,114,182,0.4), transparent);
+}
+
+.form-step {
+  padding: 2.5rem;
+  display: none;
+  animation: stepIn 0.35s ease;
+}
+.form-step.active { display: block; }
+
+@keyframes stepIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.step-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.6rem; font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.4rem;
+}
+
+.step-title span { 
+  background: linear-gradient(135deg, var(--accent2), var(--accent3));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+.step-desc { color: var(--muted2); font-size: 0.875rem; margin-bottom: 2rem; line-height: 1.5; }
+
+.field { margin-bottom: 1.25rem; }
+
+label {
+  display: block;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--muted2);
+  margin-bottom: 8px; transition: color 0.2s;
+}
+.field:focus-within label { color: var(--accent2); }
+
+.input-wrap { position: relative; }
+
+.input-icon {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none; transition: color 0.2s;
+}
+.field:focus-within .input-icon { color: var(--accent2); }
+
+input, select {
+  width: 100%;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  padding: 14px 14px 14px 42px;
+  color: var(--text);
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 0.9rem; font-weight: 400;
+  outline: none;
+  transition: all 0.2s;
+  -webkit-appearance: none;
+}
+select { cursor: pointer; }
+input::placeholder { color: #2a2a40; }
+input:focus, select:focus {
+  border-color: rgba(124,106,247,0.5);
+  background: rgba(124,106,247,0.04);
+  box-shadow: 0 0 0 3px rgba(124,106,247,0.1);
+}
+input.valid { border-color: rgba(52,211,153,0.4); }
+input.invalid { border-color: rgba(248,113,113,0.4); }
+
+.field-error { font-size: 11px; color: var(--error); min-height: 16px; margin-top: 5px; }
+
+.warn-badge {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  background: rgba(251,191,36,0.08);
+  border: 1px solid rgba(251,191,36,0.2);
+  border-radius: 10px;
+  font-size: 12px; color: var(--warn);
+  margin-top: -0.5rem; margin-bottom: 1rem;
+}
+
+.event-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin-bottom: 1.25rem;
+}
+
+.event-card {
+  padding: 14px;
+  border: 2px solid var(--border2);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.02);
+}
+.event-card:hover { border-color: var(--border2); background: rgba(255,255,255,0.04); }
+.event-card.selected {
+  border-color: var(--accent);
+  background: rgba(124,106,247,0.08);
+  box-shadow: 0 0 0 3px rgba(124,106,247,0.1);
+}
+.event-card .ev-icon { font-size: 1.4rem; margin-bottom: 6px; }
+.event-card .ev-name { font-size: 0.8rem; font-weight: 600; color: var(--text); }
+.event-card .ev-date { font-size: 11px; color: var(--muted2); margin-top: 2px; }
+
+/* Buttons */
+.btn-row { display: flex; gap: 10px; margin-top: 0.5rem; }
+
+.btn-back {
+  padding: 14px 20px;
+  background: none; border: 1px solid var(--border2);
+  border-radius: 12px; color: var(--muted2);
+  font-family: 'Instrument Sans', sans-serif; font-size: 0.9rem; font-weight: 500;
+  cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+}
+.btn-back:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+
+.btn-next, .btn-submit {
+  flex: 1;
+  padding: 14px;
+  background: linear-gradient(135deg, var(--accent), #9061f9);
+  border: none; border-radius: 12px;
+  color: white; font-family: 'Instrument Sans', sans-serif;
+  font-size: 0.9rem; font-weight: 600;
+  cursor: pointer; position: relative; overflow: hidden;
+  transition: all 0.2s;
+}
+.btn-next:hover, .btn-submit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 30px rgba(124,106,247,0.35);
+}
+.btn-next:active, .btn-submit:active { transform: translateY(0); }
+.btn-next:disabled, .btn-submit:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-spinner {
+  width: 18px; height: 18px;
+  border: 2px solid rgba(255,255,255,0.2); border-top-color: white;
+  border-radius: 50%; animation: spin 0.6s linear infinite;
+  display: none; margin: 0 auto;
+}
+
+/* Review step */
+.review-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.5rem; }
+
+.review-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.review-item .ri-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.review-item .ri-val { font-size: 0.9rem; font-weight: 500; color: var(--text); }
+.review-item .ri-icon { color: var(--muted); flex-shrink: 0; }
+
+/* ─── TICKET / SUCCESS ─── */
+.ticket-wrap {
+  padding: 2.5rem;
+  display: none; animation: stepIn 0.5s ease;
+}
+.ticket-wrap.active { display: block; }
+
+.ticket-header { text-align: center; margin-bottom: 2rem; }
+.confetti-emoji { font-size: 3rem; display: block; margin-bottom: 1rem; animation: bounce 0.6s ease; }
+
+@keyframes bounce {
+  0%,100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-15px) scale(1.1); }
+}
+
+.ticket-header h2 {
+  font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.ticket-header p { color: var(--muted2); font-size: 0.875rem; margin-top: 0.4rem; }
+
+.ticket {
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  border: 1px solid rgba(124,106,247,0.3);
+  border-radius: 20px; overflow: hidden;
+  position: relative; margin-bottom: 1.5rem;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(124,106,247,0.1);
+}
+
+.ticket::before {
+  content: '';position: absolute; inset: 0;
+  background: 
+    radial-gradient(circle at 20% 50%, rgba(124,106,247,0.08) 0%, transparent 50%),
+    radial-gradient(circle at 80% 50%, rgba(244,114,182,0.05) 0%, transparent 50%);
+}
+
+.ticket-top { padding: 1.5rem 1.5rem 0; position: relative; }
+.ticket-event { 
+  font-family: 'Syne', sans-serif; font-size: 1.2rem; font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, var(--accent2), var(--accent3));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.ticket-name { font-size: 1rem; font-weight: 500; margin-top: 4px; }
+.ticket-college { font-size: 0.8rem; color: var(--muted2); margin-top: 2px; }
+
+.ticket-divider {
+  display: flex; align-items: center; margin: 1.2rem 0;
+  position: relative;
+}
+.ticket-divider::before {
+  content: ''; flex: 1; height: 1px;
+  background: repeating-linear-gradient(90deg, var(--border2) 0, var(--border2) 6px, transparent 6px, transparent 12px);
+}
+.ticket-notch {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--bg); border: 1px solid var(--border);
+  flex-shrink: 0; margin: 0 -10px; z-index: 1;
+}
+
+.ticket-bottom {
+  padding: 0 1.5rem 1.5rem;
+  display: flex; align-items: center; gap: 1.5rem; position: relative;
+}
+.ticket-qr {
+  flex-shrink: 0; padding: 8px; background: white; border-radius: 10px;
+  width: 90px; height: 90px; display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.ticket-qr canvas { width: 74px !important; height: 74px !important; }
+
+.ticket-meta { flex: 1; }
+.ticket-id { font-family: 'Syne', sans-serif; font-size: 0.75rem; font-weight: 700; color: var(--muted2); letter-spacing: 0.1em; }
+.ticket-id-val { font-family: monospace; font-size: 0.85rem; color: var(--accent2); margin-top: 2px; }
+.ticket-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; margin-top: 8px;
+  background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3);
+  border-radius: 100px; font-size: 11px; font-weight: 600; color: var(--success);
+}
+
+.ticket-actions { display: flex; gap: 10px; }
+
+.btn-download, .btn-new {
+  flex: 1; padding: 13px;
+  border-radius: 12px; font-family: 'Instrument Sans', sans-serif;
+  font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+}
+.btn-download {
+  background: linear-gradient(135deg, var(--accent), #9061f9);
+  border: none; color: white;
+}
+.btn-download:hover { box-shadow: 0 6px 20px rgba(124,106,247,0.3); transform: translateY(-1px); }
+.btn-new {
+  background: none; border: 1px solid var(--border2); color: var(--muted2);
+}
+.btn-new:hover { color: var(--text); border-color: var(--border2); background: var(--surface2); }
+
+/* ═══════════════════════════════════
+   ADMIN DASHBOARD
+═══════════════════════════════════ */
+.dashboard { padding: 2rem; max-width: 1200px; margin: 0 auto; }
+
+.dash-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;
+}
+
+.dash-title { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; letter-spacing: -0.03em; }
+.dash-subtitle { color: var(--muted2); font-size: 0.875rem; margin-top: 4px; }
+
+.dash-actions { display: flex; gap: 8px; align-items: center; }
+
+.btn-export {
+  display: flex; align-items: center; gap: 6px;
+  padding: 10px 18px;
+  background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3);
+  border-radius: 10px; color: var(--success);
+  font-family: 'Instrument Sans', sans-serif; font-size: 0.85rem; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-export:hover { background: rgba(52,211,153,0.15); }
+
+.btn-clear {
+  padding: 10px 18px;
+  background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.2);
+  border-radius: 10px; color: var(--error);
+  font-family: 'Instrument Sans', sans-serif; font-size: 0.85rem; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-clear:hover { background: rgba(248,113,113,0.12); }
+
+/* KPI cards */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 1.25rem;
+  position: relative; overflow: hidden;
+}
+.kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.kpi-card.purple::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.kpi-card.pink::before { background: linear-gradient(90deg, var(--accent3), #f472b6); }
+.kpi-card.green::before { background: linear-gradient(90deg, var(--success), #6ee7b7); }
+.kpi-card.yellow::before { background: linear-gradient(90deg, var(--warn), #fde68a); }
+
+.kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted2); }
+.kpi-val {
+  font-family: 'Syne', sans-serif; font-size: 2.2rem; font-weight: 800;
+  letter-spacing: -0.04em; margin: 8px 0 4px;
+  transition: all 0.3s;
+}
+.kpi-card.purple .kpi-val { color: var(--accent2); }
+.kpi-card.pink .kpi-val { color: var(--accent3); }
+.kpi-card.green .kpi-val { color: var(--success); }
+.kpi-card.yellow .kpi-val { color: var(--warn); }
+.kpi-sub { font-size: 11px; color: var(--muted); }
+
+/* Charts */
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; }
+
+@media(max-width:768px){ .charts-grid { grid-template-columns: 1fr; } }
+
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 1.5rem;
+}
+.chart-title { font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 700; margin-bottom: 1rem; }
+
+/* Filters */
+.filter-row {
+  display: flex; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap;
+}
+
+.filter-input {
+  padding: 9px 14px 9px 36px; background: var(--surface);
+  border: 1px solid var(--border2); border-radius: 10px;
+  color: var(--text); font-family: 'Instrument Sans', sans-serif; font-size: 0.85rem;
+  outline: none; width: 220px;
+}
+.filter-input:focus { border-color: rgba(124,106,247,0.4); }
+
+.filter-select {
+  padding: 9px 14px; background: var(--surface);
+  border: 1px solid var(--border2); border-radius: 10px;
+  color: var(--text); font-family: 'Instrument Sans', sans-serif; font-size: 0.85rem;
+  outline: none; cursor: pointer;
+}
+
+.filter-wrap { position: relative; }
+.filter-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+
+/* Table */
+.table-wrap {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
+}
+.table-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.table-title { font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 700; }
+.table-count { font-size: 12px; color: var(--muted2); }
+
+table { width: 100%; border-collapse: collapse; }
+thead tr { border-bottom: 1px solid var(--border); }
+th {
+  padding: 10px 16px; text-align: left;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--muted); cursor: pointer; user-select: none;
+}
+th:hover { color: var(--text); }
+tbody tr { border-bottom: 1px solid rgba(255,255,255,0.03); transition: background 0.15s; }
+tbody tr:hover { background: rgba(255,255,255,0.02); }
+td { padding: 12px 16px; font-size: 0.85rem; }
+
+.td-name { font-weight: 600; color: var(--text); }
+.td-email { color: var(--muted2); font-size: 0.8rem; }
+.td-badge {
+  display: inline-flex; align-items: center;
+  padding: 3px 10px; border-radius: 100px;
+  font-size: 11px; font-weight: 600;
+}
+
+.empty-state {
+  text-align: center; padding: 4rem 2rem; color: var(--muted);
+}
+.empty-state svg { opacity: 0.2; margin-bottom: 1rem; }
+.empty-state p { font-size: 0.9rem; }
+
+/* Confetti */
+#confetti-container {
+  position: fixed; inset: 0; pointer-events: none; z-index: 999; overflow: hidden;
+}
+.confetti-piece {
+  position: absolute; top: -10px;
+  width: 8px; height: 8px; border-radius: 2px;
+  animation: confettiFall linear forwards;
+}
+@keyframes confettiFall {
+  to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+@keyframes fadeUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Responsive */
+@media(max-width:600px){
+  .event-grid { grid-template-columns: 1fr; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .steps-header { margin-bottom: 3rem; }
+}
+</style>
+</head>
+<body>
+
+<div id="confetti-container"></div>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<!-- ─── NAV ─── -->
+<nav>
+  <div class="logo">EventOS</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchView('register')">Register</button>
+    <button class="nav-tab" onclick="switchView('admin')">Admin Dashboard</button>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════
+     REGISTRATION VIEW
+══════════════════════════════ -->
+<div id="view-register" class="view active">
+<div class="reg-wrap">
+<div class="reg-container">
+
+  <!-- Step indicators -->
+  <div class="steps-header" id="stepsHeader">
+    <div class="step-item active" id="si-1">
+      <div class="step-circle">1</div>
+      <span class="step-label">Info</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step-item" id="si-2">
+      <div class="step-circle">2</div>
+      <span class="step-label">Event</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step-item" id="si-3">
+      <div class="step-circle">3</div>
+      <span class="step-label">Review</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step-item" id="si-4">
+      <div class="step-circle">✓</div>
+      <span class="step-label">Done</span>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <div class="card-shine"></div>
+
+    <!-- ── STEP 1: Personal Info ── -->
+    <div class="form-step active" id="step-1">
+      <div class="step-title">Your <span>Details</span></div>
+      <p class="step-desc">We just need a few basics to get you registered.</p>
+
+      <div class="field">
+        <label for="name">Full Name</label>
+        <div class="input-wrap">
+          <svg class="input-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <input id="name" type="text" placeholder="Alex Johnson" oninput="liveValidate(this)">
+        </div>
+        <div class="field-error" id="name-err"></div>
+      </div>
+
+      <div class="field">
+        <label for="email">Email Address</label>
+        <div class="input-wrap">
+          <svg class="input-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <input id="email" type="email" placeholder="you@university.edu" oninput="liveValidate(this); checkDuplicate()">
+        </div>
+        <div class="field-error" id="email-err"></div>
+        <div class="warn-badge" id="dup-warn" style="display:none;margin-top:8px">
+          ⚠️ This email is already registered for an event. Continuing will register you for another.
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="phone">Phone Number</label>
+        <div class="input-wrap">
+          <svg class="input-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.47 2 2 0 0 1 3.59 1.27h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.91a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.92z"/></svg>
+          <input id="phone" type="tel" placeholder="+91 98765 43210" oninput="liveValidate(this)">
+        </div>
+        <div class="field-error" id="phone-err"></div>
+      </div>
+
+      <div class="field">
+        <label for="college">College / Institution</label>
+        <div class="input-wrap">
+          <svg class="input-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <input id="college" type="text" placeholder="IIT Bombay, NIT Trichy..." oninput="liveValidate(this)">
+        </div>
+        <div class="field-error" id="college-err"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-next" onclick="goStep(2)">Continue →</button>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: Event Selection ── -->
+    <div class="form-step" id="step-2">
+      <div class="step-title">Pick an <span>Event</span></div>
+      <p class="step-desc">Select the event you'd like to attend. More events added regularly.</p>
+
+      <div class="event-grid" id="eventGrid">
+        <!-- Populated by JS -->
+      </div>
+      <div class="field-error" id="event-err" style="margin-bottom:1rem"></div>
+
+      <div class="btn-row">
+        <button class="btn-back" onclick="goStep(1)">← Back</button>
+        <button class="btn-next" onclick="goStep(3)">Continue →</button>
+      </div>
+    </div>
+
+    <!-- ── STEP 3: Review ── -->
+    <div class="form-step" id="step-3">
+      <div class="step-title"><span>Review</span> & Confirm</div>
+      <p class="step-desc">Double-check everything before submitting.</p>
+
+      <div class="review-list" id="reviewList"></div>
+
+      <div class="btn-row">
+        <button class="btn-back" onclick="goStep(2)">← Back</button>
+        <button class="btn-submit" id="submitBtn" onclick="submitForm()">
+          <span id="btnText">Confirm Registration</span>
+          <div class="btn-spinner" id="btnSpinner"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── STEP 4: Ticket ── -->
+    <div class="ticket-wrap" id="step-4">
+      <div class="ticket-header">
+        <span class="confetti-emoji">🎉</span>
+        <h2>You're registered!</h2>
+        <p>Your ticket is ready. Show it at the venue.</p>
+      </div>
+
+      <div class="ticket" id="ticketEl">
+        <div class="ticket-top">
+          <div class="ticket-event" id="t-event">—</div>
+          <div class="ticket-name" id="t-name">—</div>
+          <div class="ticket-college" id="t-college">—</div>
+        </div>
+        <div class="ticket-divider">
+          <div class="ticket-notch"></div>
+          <div class="ticket-notch" style="margin-left:auto"></div>
+        </div>
+        <div class="ticket-bottom">
+          <div class="ticket-qr" id="ticketQR"></div>
+          <div class="ticket-meta">
+            <div class="ticket-id">Registration ID</div>
+            <div class="ticket-id-val" id="t-id">—</div>
+            <div class="ticket-badge">✓ Confirmed</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticket-actions">
+        <button class="btn-download" onclick="downloadTicket()">⬇ Download Ticket</button>
+        <button class="btn-new" onclick="startOver()">+ Register Another</button>
+      </div>
+    </div>
+
+  </div><!-- /form-card -->
+</div><!-- /reg-container -->
+</div><!-- /reg-wrap -->
+</div><!-- /view-register -->
+
+<!-- ══════════════════════════════
+     ADMIN DASHBOARD
+══════════════════════════════ -->
+<div id="view-admin" class="view">
+<div class="dashboard">
+
+  <div class="dash-header">
+    <div>
+      <div class="dash-title">Admin Dashboard</div>
+      <div class="dash-subtitle" id="lastUpdated">Live registration data</div>
+    </div>
+    <div class="dash-actions">
+      <button class="btn-export" onclick="exportCSV()">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export CSV
+      </button>
+      <button class="btn-clear" onclick="clearAll()">Clear All</button>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card purple">
+      <div class="kpi-label">Total Registrations</div>
+      <div class="kpi-val" id="kpi-total">0</div>
+      <div class="kpi-sub">All time</div>
+    </div>
+    <div class="kpi-card pink">
+      <div class="kpi-label">Unique Emails</div>
+      <div class="kpi-val" id="kpi-emails">0</div>
+      <div class="kpi-sub">Distinct registrants</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Events</div>
+      <div class="kpi-val" id="kpi-events">0</div>
+      <div class="kpi-sub">Covered</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Colleges</div>
+      <div class="kpi-val" id="kpi-colleges">0</div>
+      <div class="kpi-sub">Represented</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Registrations Over Time</div>
+      <canvas id="timeChart" height="180"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">By Event</div>
+      <canvas id="eventChart" height="180"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Top Colleges</div>
+      <canvas id="collegeChart" height="180"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Registrations by Hour</div>
+      <canvas id="hourChart" height="180"></canvas>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="filter-row">
+    <div class="filter-wrap">
+      <svg class="filter-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input class="filter-input" id="searchInput" placeholder="Search name, email, college..." oninput="renderTable()">
+    </div>
+    <select class="filter-select" id="filterEvent" onchange="renderTable()">
+      <option value="">All Events</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <div class="table-header">
+      <div class="table-title">All Registrations</div>
+      <div class="table-count" id="tableCount">0 records</div>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortBy('name')">Name ↕</th>
+          <th onclick="sortBy('email')">Email ↕</th>
+          <th onclick="sortBy('college')">College ↕</th>
+          <th onclick="sortBy('eventName')">Event ↕</th>
+          <th onclick="sortBy('time')">Registered ↕</th>
+          <th>ID</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    </div>
+    <div class="empty-state" id="emptyState">
+      <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+      <p>No registrations yet. They'll appear here in real time.</p>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ─── SCRIPTS ─── -->
+<script>
+//══════════════════════════════════
+// CONFIG
+//══════════════════════════════════
+const AZURE_URL = "****"; // ← paste your Azure Function URL here
+
+const EVENTS = [
+  { id: "hackathon", name: "Hackathon 2025", date: "Mar 15–16", icon: "💻", color: "#7c6af7"},
+  { id: "techsummit", name: "Tech Summit", date: "Mar 22", icon: "🚀", color: "#f472b6"},
+  { id: "designjam", name: "Design Jam", date: "Apr 5", icon: "🎨", color: "#34d399"},
+  { id: "aiconf", name: "AI Conference", date: "Apr 18", icon: "🤖", color: "#fbbf24"},
+  { id: "startup", name: "Startup Pitch", date: "May 3", icon: "💡", color: "#60a5fa"},
+  { id: "workshop", name: "DevOps Workshop", date: "May 10", icon: "🛠️", color: "#a78bfa"},
+];
+
+const STORAGE_KEY = "eventos_registrations";
+
+// ══════════════════════════════════
+// STATE
+// ══════════════════════════════════ 
+let currentStep = 1;
+let selectedEvent = null;
+let sortField = 'time';
+let sortDir = 1;
+let charts = {};
+
+// ══════════════════════════════════
+// DATA HELPERS
+// ══════════════════════════════════
+function getRegs() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch { return []; }
+}
+
+function saveReg(r) {
+  const regs = getRegs();
+  regs.push(r);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(regs));
+}
+
+function clearAll() {
+  if (!confirm("Delete all registrations? This cannot be undone.")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  refreshDashboard();
+}
+
+// ══════════════════════════════════
+// NAV
+// ══════════════════════════════════
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  event.target.classList.add('active');
+  if (v === 'admin') refreshDashboard();
+}
+
+// ══════════════════════════════════
+// EVENTS GRID
+// ══════════════════════════════════
+function renderEventGrid() {
+  const grid = document.getElementById('eventGrid');
+  grid.innerHTML = EVENTS.map(e => `
+    <div class="event-card ${selectedEvent === e.id ? 'selected' : ''}" onclick="selectEvent('${e.id}')" id="ev-${e.id}">
+      <div class="ev-icon">${e.icon}</div>
+      <div class="ev-name">${e.name}</div>
+      <div class="ev-date">${e.date}</div>
+    </div>
+  `).join('');
+}
+
+function selectEvent(id) {
+  selectedEvent = id;
+  renderEventGrid();
+  document.getElementById('event-err').textContent = '';
+}
+
+renderEventGrid();
+
+// ══════════════════════════════════
+// VALIDATION
+// ══════════════════════════════════
+const validators = {
+  name: v => v.trim().length >= 2 ? '' : 'Please enter your full name.',
+  email: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Enter a valid email address.',
+  phone: v => v.trim().length >= 6 ? '' : 'Enter a valid phone number.',
+  college: v => v.trim().length >= 2 ? '' : 'Enter your college or institution.',
+};
+
+function liveValidate(input) {
+  const err = validators[input.id]?.(input.value) ?? '';
+  const errEl = document.getElementById(input.id + '-err');
+  if (errEl) errEl.textContent = err;
+  if (!err && input.value.trim()) {
+    input.classList.add('valid'); input.classList.remove('invalid');
+  } else if (input.value.trim()) {
+    input.classList.add('invalid'); input.classList.remove('valid');
+  } else {
+    input.classList.remove('valid', 'invalid');
+  }
+}
+
+function checkDuplicate() {
+  const email = document.getElementById('email').value.trim().toLowerCase();
+  const dup = getRegs().some(r => r.email.toLowerCase() === email);
+  document.getElementById('dup-warn').style.display = dup ? 'flex' : 'none';
+}
+
+function validateStep1() {
+  let ok = true;
+  ['name','email','phone','college'].forEach(id => {
+    const el = document.getElementById(id);
+    const err = validators[id](el.value);
+    document.getElementById(id + '-err').textContent = err;
+    if (err) { ok = false; el.classList.add('invalid'); el.classList.remove('valid'); }
+  });
+  return ok;
+}
+
+// ══════════════════════════════════
+// STEP NAVIGATION
+// ══════════════════════════════════
+function goStep(n) {
+  if (n === 2 && !validateStep1()) return;
+  if (n === 3) {
+    if (!selectedEvent) { document.getElementById('event-err').textContent = 'Please select an event.'; return; }
+    buildReview();
+  }
+  if (n === 4) return; // handled by submit
+
+  document.getElementById('step-' + currentStep).classList.remove('active');
+  document.getElementById('step-' + n).classList.add('active');
+
+  // Update step indicators
+  for (let i = 1; i <= 4; i++) {
+    const si = document.getElementById('si-' + i);
+    si.classList.remove('active', 'done');
+    if (i < n) si.classList.add('done');
+    else if (i === n) si.classList.add('active');
+  }
+
+  currentStep = n;
+}
+
+// ══════════════════════════════════
+// REVIEW
+// ══════════════════════════════════
+function buildReview() {
+  const ev = EVENTS.find(e => e.id === selectedEvent);
+  const items = [
+    { icon: '👤', label: 'Full Name', val: document.getElementById('name').value },
+    { icon: '📧', label: 'Email', val: document.getElementById('email').value },
+    { icon: '📱', label: 'Phone', val: document.getElementById('phone').value },
+    { icon: '🏛', label: 'College', val: document.getElementById('college').value },
+    { icon: ev.icon, label: 'Event', val: `${ev.name} — ${ev.date}` },
+  ];
+  document.getElementById('reviewList').innerHTML = items.map(it => `
+    <div class="review-item">
+      <span class="ri-icon">${it.icon}</span>
+      <div>
+        <div class="ri-label">${it.label}</div>
+        <div class="ri-val">${it.val}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════
+// SUBMIT
+// ══════════════════════════════════
+async function submitForm() {
+  const ev = EVENTS.find(e => e.id === selectedEvent);
+  const data = {
+    name: document.getElementById('name').value.trim(),
+    email: document.getElementById('email').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    college: document.getElementById('college').value.trim(),
+    eventName: ev.name,
+    eventId: ev.id,
+    time: new Date().toISOString(),
+    id: 'EVT-' + Math.random().toString(36).substr(2,8).toUpperCase()
+  };
+
+  setLoading(true);
+
+  if (AZURE_URL) {
+    try {
+      const r = await fetch(AZURE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (!r.ok) { setLoading(false); alert('Server error. Please try again.'); return; }
+    } catch (e) {
+      setLoading(false); alert('Could not connect. Check your Azure URL.'); return;
+    }
+  } else {
+    await new Promise(r => setTimeout(r, 1200)); // demo delay
+  }
+
+  saveReg(data);
+  setLoading(false);
+  showTicket(data);
+  launchConfetti();
+}
+
+function setLoading(on) {
+  const btn = document.getElementById('submitBtn');
+  const txt = document.getElementById('btnText');
+  const sp = document.getElementById('btnSpinner');
+  btn.disabled = on;
+  txt.style.display = on ? 'none' : 'inline';
+  sp.style.display = on ? 'block' : 'none';
+}
+
+// ══════════════════════════════════
+// TICKET
+// ══════════════════════════════════
+function showTicket(data) {
+  // Hide step 3
+  document.getElementById('step-3').classList.remove('active');
+  document.getElementById('step-4').classList.add('active');
+
+  // Mark step 4 done
+  document.getElementById('si-3').classList.remove('active');
+  document.getElementById('si-3').classList.add('done');
+  document.getElementById('si-4').classList.add('active');
+
+  document.getElementById('t-event').textContent = data.eventName;
+  document.getElementById('t-name').textContent = data.name;
+  document.getElementById('t-college').textContent = data.college + ' · ' + data.phone;
+  document.getElementById('t-id').textContent = data.id;
+
+  // QR code
+  const qrDiv = document.getElementById('ticketQR');
+  qrDiv.innerHTML = '';
+  new QRCode(qrDiv, {
+    text: JSON.stringify({ id: data.id, name: data.name, event: data.eventName }),
+    width: 74, height: 74,
+    colorDark: '#000000', colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+
+  currentStep = 4;
+}
+
+function downloadTicket() {
+  const el = document.getElementById('ticketEl');
+  // Simple print approach
+  const w = window.open('', '_blank');
+  w.document.write(`
+    <html><head><title>Your Ticket</title>
+    <style>body{margin:2rem;font-family:sans-serif;background:#1a1a2e;color:white}
+    .t{background:#16213e;border-radius:16px;padding:1.5rem;max-width:400px;border:1px solid rgba(124,106,247,.3)}
+    .ev{font-size:1.3rem;font-weight:900;color:#a78bfa}.id{font-family:monospace;color:#a78bfa}
+    </style></head><body>
+    <div class="t">
+      <div class="ev">${document.getElementById('t-event').textContent}</div>
+      <p>${document.getElementById('t-name').textContent}</p>
+      <p>${document.getElementById('t-college').textContent}</p>
+      <hr style="border-color:#333;margin:1rem 0">
+      <div class="id">${document.getElementById('t-id').textContent}</div>
+      <p style="font-size:.75rem;color:#666">Present this ID at the venue</p>
+    </div>
+    </body></html>
+  `);
+  w.print();
+}
+
+function startOver() {
+  ['name','email','phone','college'].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = ''; el.classList.remove('valid','invalid');
+    document.getElementById(id + '-err').textContent = '';
+  });
+  selectedEvent = null;
+  renderEventGrid();
+  document.getElementById('dup-warn').style.display = 'none';
+  document.getElementById('step-4').classList.remove('active');
+  document.getElementById('step-1').classList.add('active');
+  for (let i = 1; i <= 4; i++) {
+    const si = document.getElementById('si-'+i);
+    si.classList.remove('active','done');
+    if (i===1) si.classList.add('active');
+  }
+  currentStep = 1;
+}
+
+// ══════════════════════════════════
+// CONFETTI
+// ══════════════════════════════════
+function launchConfetti() {
+  const container = document.getElementById('confetti-container');
+  const colors = ['#7c6af7','#f472b6','#34d399','#fbbf24','#60a5fa','#a78bfa'];
+  for (let i = 0; i < 80; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.cssText = `
+      left: ${Math.random()*100}vw;
+      background: ${colors[Math.floor(Math.random()*colors.length)]};
+      width: ${4+Math.random()*8}px;
+      height: ${4+Math.random()*8}px;
+      border-radius: ${Math.random()>0.5 ? '50%' : '2px'};
+      animation-duration: ${1.5+Math.random()*2}s;
+      animation-delay: ${Math.random()*0.8}s;
+    `;
+    container.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
+}
+
+// ══════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════
+function refreshDashboard() {
+  const regs = getRegs();
+
+  // KPIs
+  const uniqueEmails = new Set(regs.map(r => r.email.toLowerCase())).size;
+  const uniqueEvents = new Set(regs.map(r => r.eventId)).size;
+  const uniqueColleges = new Set(regs.map(r => r.college.toLowerCase())).size;
+  document.getElementById('kpi-total').textContent = regs.length;
+  document.getElementById('kpi-emails').textContent = uniqueEmails;
+  document.getElementById('kpi-events').textContent = uniqueEvents;
+  document.getElementById('kpi-colleges').textContent = uniqueColleges;
+
+  // Last updated
+  document.getElementById('lastUpdated').textContent =
+    regs.length ? `Last updated: ${new Date(regs[regs.length-1].time).toLocaleString()}` : 'No registrations yet';
+
+  // Filter dropdown
+  const filterEl = document.getElementById('filterEvent');
+  const current = filterEl.value;
+  const evIds = [...new Set(regs.map(r => r.eventId))];
+  filterEl.innerHTML = '<option value="">All Events</option>' +
+    evIds.map(id => { const ev = EVENTS.find(e=>e.id===id); return `<option value="${id}" ${current===id?'selected':''}>${ev?.name||id}</option>`; }).join('');
+
+  buildCharts(regs);
+  renderTable();
+}
+
+function buildCharts(regs) {
+  const chartDefaults = {
+    responsive: true,
+    plugins: { legend: { labels: { color: '#8080a0', font: { family: 'Instrument Sans' } } } },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a5a78' } },
+      y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a5a78', stepSize: 1 } }
+    }
+  };
+
+  // Destroy existing
+  Object.values(charts).forEach(c => c.destroy());
+  charts = {};
+
+  if (!regs.length) return;
+
+  // Time chart — group by day
+  const byDay = {};
+  regs.forEach(r => {
+    const d = new Date(r.time).toLocaleDateString('en-IN',{month:'short',day:'numeric'});
+    byDay[d] = (byDay[d]||0)+1;
+  });
+  charts.time = new Chart(document.getElementById('timeChart'), {
+    type: 'line',
+    data: {
+      labels: Object.keys(byDay),
+      datasets: [{ label: 'Registrations', data: Object.values(byDay),
+        borderColor: '#7c6af7', backgroundColor: 'rgba(124,106,247,0.1)',
+        tension: 0.4, fill: true, pointBackgroundColor: '#a78bfa' }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // Event chart
+  const byEvent = {};
+  regs.forEach(r => { byEvent[r.eventName] = (byEvent[r.eventName]||0)+1; });
+  charts.event = new Chart(document.getElementById('eventChart'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(byEvent),
+      datasets: [{ data: Object.values(byEvent),
+        backgroundColor: ['#7c6af7','#f472b6','#34d399','#fbbf24','#60a5fa','#a78bfa'],
+        borderWidth: 2, borderColor: '#0d0d16' }]
+    },
+    options: { responsive: true, plugins: { legend: { labels: { color: '#8080a0', font: { family: 'Instrument Sans' }, boxWidth: 12 } } } }
+  });
+
+  // College chart — top 6
+  const byCollege = {};
+  regs.forEach(r => { byCollege[r.college] = (byCollege[r.college]||0)+1; });
+  const topColleges = Object.entries(byCollege).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  charts.college = new Chart(document.getElementById('collegeChart'), {
+    type: 'bar',
+    data: {
+      labels: topColleges.map(([k])=>k.length>15?k.slice(0,15)+'…':k),
+      datasets: [{ label: 'Registrations', data: topColleges.map(([,v])=>v),
+        backgroundColor: 'rgba(244,114,182,0.7)', borderRadius: 6, borderSkipped: false }]
+    },
+    options: { ...chartDefaults, indexAxis: 'y',
+      plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // Hour chart
+  const byHour = {};
+  for (let i = 0; i < 24; i++) byHour[i] = 0;
+  regs.forEach(r => { byHour[new Date(r.time).getHours()]++; });
+  charts.hour = new Chart(document.getElementById('hourChart'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(byHour).map(h => h + ':00'),
+      datasets: [{ label: 'Registrations', data: Object.values(byHour),
+        backgroundColor: 'rgba(52,211,153,0.6)', borderRadius: 4, borderSkipped: false }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+}
+
+// Table
+function renderTable() {
+  const regs = getRegs();
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const filterEv = document.getElementById('filterEvent').value;
+
+  let filtered = regs.filter(r => {
+    const matchSearch = !search ||
+      r.name.toLowerCase().includes(search) ||
+      r.email.toLowerCase().includes(search) ||
+      r.college.toLowerCase().includes(search);
+    const matchEvent = !filterEv || r.eventId === filterEv;
+    return matchSearch && matchEvent;
+  });
+
+  filtered.sort((a,b) => {
+    const av = a[sortField]||'', bv = b[sortField]||'';
+    return av < bv ? -sortDir : av > bv ? sortDir : 0;
+  });
+
+  const tbody = document.getElementById('tableBody');
+  const empty = document.getElementById('emptyState');
+
+  if (!filtered.length) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    document.getElementById('tableCount').textContent = '0 records';
+    return;
+  }
+  empty.style.display = 'none';
+  document.getElementById('tableCount').textContent = `${filtered.length} record${filtered.length!==1?'s':''}`;
+
+  const ev_colors = {'hackathon':'#7c6af7','techsummit':'#f472b6','designjam':'#34d399','aiconf':'#fbbf24','startup':'#60a5fa','workshop':'#a78bfa'};
+
+  tbody.innerHTML = filtered.map(r => {
+    const c = ev_colors[r.eventId] || '#8080a0';
+    const d = new Date(r.time);
+    return `<tr>
+      <td>
+        <div class="td-name">${r.name}</div>
+        <div class="td-email">${r.phone||''}</div>
+      </td>
+      <td class="td-email">${r.email}</td>
+      <td class="td-email">${r.college}</td>
+      <td><span class="td-badge" style="background:${c}22;color:${c};border:1px solid ${c}44">${r.eventName}</span></td>
+      <td class="td-email">${d.toLocaleDateString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td>
+      <td><code style="font-size:10px;color:var(--muted2)">${r.id}</code></td>
+    </tr>`;
+  }).join('');
+}
+
+function sortBy(field) {
+  if (sortField === field) sortDir *= -1;
+  else { sortField = field; sortDir = 1; }
+  renderTable();
+}
+
+// CSV Export
+function exportCSV() {
+  const regs = getRegs();
+  if (!regs.length) { alert('No registrations to export.'); return; }
+  const headers = ['ID','Name','Email','Phone','College','Event','Registered'];
+  const rows = regs.map(r => [r.id, r.name, r.email, r.phone||'', r.college, r.eventName, new Date(r.time).toLocaleString()]);
+  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = `registrations_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// Seed some demo data if empty
+function seedDemo() {
+  if (getRegs().length > 0) return;
+  const names = ['Priya Sharma','Arjun Mehta','Sneha Rao','Vikram Patel','Ananya Iyer','Rohan Gupta'];
+  const colleges = ['IIT Bombay','NIT Trichy','BITS Pilani','VIT Vellore','Anna University','IIIT Hyderabad'];
+  const evList = EVENTS.slice(0,4);
+  names.forEach((name, i) => {
+    const ev = evList[i % evList.length];
+    const t = new Date(Date.now() - (names.length-i)*3600000*12);
+    saveReg({
+      name, email: `${name.split(' ')[0].toLowerCase()}@demo.com`,
+      phone: '+91 98765 4321' + i,
+      college: colleges[i], eventName: ev.name, eventId: ev.id,
+      time: t.toISOString(),
+      id: 'EVT-DEMO' + i
+    });
+  });
+}
+
+seedDemo();
+</script>
+</body>
+</html>
